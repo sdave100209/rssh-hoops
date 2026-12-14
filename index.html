@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>打球不揪 RSSH HOOPS｜瑞祥高中校園街頭籃球揪團品牌</title>
+    
+    <!-- Google Fonts: 街頭粗曠英文字體與台灣繁體黑體 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+TC:wght@400;500;700;900&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        asphalt: '#0B0C10',
+                        courtDark: '#12141D',
+                        hoopOrange: '#FF5500',
+                        hoopOrangeLight: '#FF7733',
+                        neonPurple: '#8A2BE2',
+                        courtLine: '#F4F4F6'
+                    },
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
+                        display: ['"Bebas Neue"', '"Oswald"', '"Noto Sans TC"', 'sans-serif'],
+                        oswald: ['"Oswald"', '"Noto Sans TC"', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Three.js & GSAP + ScrollTrigger -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+    <style>
+        /* 自訂全域街頭風格與玻璃擬態質感 */
+        body {
+            background-color: #0B0C10;
+            color: #F4F4F6;
+            overflow-x: hidden;
+            font-family: 'Noto Sans TC', sans-serif;
+            selection-background-color: #FF5500;
+            selection-color: #FFFFFF;
+        }
+
+        ::selection {
+            background: #FF5500;
+            color: #fff;
+        }
+
+        /* 固定背景 WebGL 畫布 */
+        #webgl-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none; /* 讓頁面正常滾動，滑鼠座標由 window 監聽 */
+        }
+
+        /* 柏油顆粒雜訊覆蓋層，增加潮流雜誌印刷質感 */
+        .noise-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            opacity: 0.04;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* 街頭毛玻璃卡片 */
+        .street-card {
+            background: rgba(18, 20, 29, 0.72);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease;
+        }
+
+        .street-card:hover {
+            border-color: rgba(255, 85, 0, 0.6);
+            transform: translateY(-4px);
+        }
+
+        /* 霓虹外框文字特效 */
+        .text-stroke-orange {
+            -webkit-text-stroke: 2px #FF5500;
+            color: transparent;
+        }
+        
+        .text-stroke-white {
+            -webkit-text-stroke: 1.5px rgba(255,255,255,0.35);
+            color: transparent;
+        }
+
+        /* 螢光按鈕發光動畫 */
+        .btn-hoop {
+            background: linear-gradient(135deg, #FF5500 0%, #FF2A00 100%);
+            box-shadow: 0 0 25px rgba(255, 85, 0, 0.45);
+            transition: all 0.25s ease;
+        }
+        .btn-hoop:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 0 38px rgba(255, 85, 0, 0.8);
+        }
+        .btn-hoop:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0B0C10;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2A2E3D;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #FF5500;
+        }
+
+        /* Modal 動畫 */
+        .modal-backdrop {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        .modal-backdrop.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-panel {
+            transform: translateY(30px) scale(0.95);
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .modal-backdrop.active .modal-panel {
+            transform: translateY(0) scale(1);
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-hoopOrange selection:text-white">
+
+    <!-- WebGL 3D 互動背景層 -->
+    <div id="webgl-container"></div>
+    <!-- 街頭質感顆粒遮罩 -->
+    <div class="noise-overlay"></div>
+
+    <!-- 頂部固定導覽列 -->
+    <header class="fixed top-0 left-0 right-0 z-40 transition-all duration-300 border-b border-white/10 bg-asphalt/75 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+            <!-- Brand Logo -->
+            <a href="#hero" class="flex items-center gap-3 group">
+                <div class="w-10 h-10 rounded-full bg-hoopOrange flex items-center justify-center shadow-[0_0_15px_rgba(255,85,0,0.6)] group-hover:rotate-180 transition-transform duration-500">
+                    <!-- 籃球線條 SVG -->
+                    <svg class="w-6 h-6 text-asphalt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M2 12h20M12 2v20M4.93 4.93c4.5 4.5 4.5 9.64 0 14.14M19.07 4.93c-4.5 4.5-4.5 9.64 0 14.14"/>
+                    </svg>
+                </div>
+                <div>
+                    <span class="font-black text-xl sm:text-2xl tracking-wider text-white block leading-none">打球不揪</span>
+                    <span class="font-display text-xs tracking-[0.22em] text-hoopOrange block mt-0.5">RSSH HOOPS // AFTER BELL</span>
+                </div>
+            </a>
+
+            <!-- 桌面版導覽連結 -->
+            <nav class="hidden md:flex items-center gap-8 text-sm font-bold tracking-wider text-gray-300">
+                <a href="#story" class="hover:text-hoopOrange transition-colors">品牌故事 STORY</a>
+                <a href="#divisions" class="hover:text-hoopOrange transition-colors">參加年齡 DIVISIONS</a>
+                <a href="#schedule" class="hover:text-hoopOrange transition-colors">時間與球場 LOCATION</a>
+            </nav>
+
+            <!-- 訂位參加 CTA 按鈕 -->
+            <div class="flex items-center gap-3">
+                <button onclick="openBookingModal()" class="btn-hoop text-white font-black text-sm sm:text-base px-5 py-2.5 rounded-full tracking-wider flex items-center gap-2 cursor-pointer">
+                    <span>立即訂位參加</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 一鏡到底進度指示器 (右側懸浮運鏡標尺) -->
+    <div class="fixed right-4 sm:right-6 top-1/2 -translate-y-1/2 z-30 hidden lg:flex flex-col items-end gap-4 pointer-events-none">
+        <div class="text-[10px] font-display tracking-widest text-gray-400 rotate-90 origin-right translate-y-[-28px]">COURT CAMERA</div>
+        <div class="w-1 h-40 bg-white/10 rounded-full overflow-hidden relative">
+            <div id="scroll-progress-bar" class="w-full h-0 bg-gradient-to-b from-hoopOrange to-neonPurple rounded-full"></div>
+        </div>
+        <span id="camera-zone-label" class="text-xs font-oswald text-hoopOrange tracking-widest">01 / TIP-OFF</span>
+    </div>
+
+    <!-- 主內容區 (Z-index 10 浮於 WebGL 之上) -->
+    <main class="relative z-10">
+
+        <!-- =========================================================
+             第一屏：HERO SECTION (游標互動掉出 3D 籃球)
+        ========================================================= -->
+        <section id="hero" class="min-h-screen flex flex-col justify-between pt-28 pb-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative">
+            <!-- 頂部互動提示標籤 -->
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/5 border border-white/15 backdrop-blur-md">
+                    <span class="w-2.5 h-2.5 rounded-full bg-hoopOrange animate-ping"></span>
+                    <span class="text-xs sm:text-sm font-bold tracking-wider text-gray-200">互動提示：移動或點擊游標，隨時掉出你的專屬籃球！</span>
+                </div>
+                <div class="text-xs font-oswald tracking-[0.2em] text-gray-400 uppercase hidden sm:block">
+                    RSSH • BANCHAO COURT • KAOHSIUNG STREET HOOPS
+                </div>
+            </div>
+
+            <!-- 中央主視覺標語 -->
+            <div class="my-auto py-12 pointer-events-none select-none">
+                <p class="font-display text-hoopOrange text-xl sm:text-3xl tracking-[0.25em] mb-2">
+                    AFTER BELL, TO THE COURT // 鐘響就上場
+                </p>
+                <h1 class="font-black text-6xl sm:text-8xl lg:text-[116px] leading-[0.95] tracking-tight text-white drop-shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
+                    第八節鐘響別發呆<br>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-hoopOrange via-orange-400 to-neonPurple">打球不揪</span> 算什麼？
+                </h1>
+                <p class="mt-6 max-w-2xl text-base sm:text-xl text-gray-300 font-medium leading-relaxed">
+                    班上湊不齊六個人？怕去場邊報隊被學長電爆？在瑞祥球場，沒有孤單的練球者。<br class="hidden sm:inline">
+                    只要你想流汗，隨時都有球友在場邊喊你一聲：<span class="text-white font-bold underline decoration-hoopOrange decoration-2 underline-offset-4">「下一場，報隊了！」</span>
+                </p>
+
+                <!-- Hero CTA 按鈕群 (恢復 pointer-events) -->
+                <div class="mt-9 flex flex-wrap items-center gap-4 pointer-events-auto">
+                    <button onclick="openBookingModal()" class="btn-hoop text-white font-black text-lg px-8 py-4 rounded-2xl tracking-wider flex items-center gap-3 cursor-pointer">
+                        <span>線上報隊・立即訂位</span>
+                        <span class="px-2 py-0.5 text-xs bg-black/30 rounded-md font-display tracking-widest">OPEN RUN</span>
+                    </button>
+                    <button onclick="spawnBurstBalls()" class="px-6 py-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-base backdrop-blur-md transition-all flex items-center gap-2 cursor-pointer">
+                        <span>🏀 狂灑籃球雨</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 底部一鏡到底向下捲動引導 -->
+            <div class="flex items-center justify-between border-t border-white/15 pt-5">
+                <div class="flex items-center gap-6 text-xs sm:text-sm font-bold text-gray-400">
+                    <span>平日放學 16:30 開打</span>
+                    <span>•</span>
+                    <span>全齡分級友善報隊</span>
+                    <span>•</span>
+                    <span>瑞祥球場 × 班超公園</span>
+                </div>
+                <a href="#story" class="flex items-center gap-2 text-hoopOrange font-display tracking-widest text-sm sm:text-base animate-bounce">
+                    <span>SCROLL TO ENTER COURT</span>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
+                </a>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             第二屏：品牌故事 BRAND STORY (一鏡到底：踏入中線圓圈)
+        ========================================================= -->
+        <section id="story" class="min-h-screen flex items-center py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center w-full">
+                <!-- 左側大標與數據 -->
+                <div class="lg:col-span-6 story-reveal">
+                    <div class="inline-block px-3 py-1 rounded-md bg-neonPurple/20 border border-neonPurple/50 text-purple-300 font-display tracking-[0.2em] text-sm mb-4">
+                        CHAPTER 01 // BRAND STORY
+                    </div>
+                    <h2 class="font-black text-4xl sm:text-6xl leading-tight text-white">
+                        為什麼我們叫<br>
+                        <span class="text-hoopOrange">「打球不揪」</span>？
+                    </h2>
+                    <div class="mt-6 space-y-4 text-gray-300 text-base sm:text-lg leading-relaxed street-card p-6 sm:p-8 rounded-3xl">
+                        <p>
+                            每個在瑞祥高中愛打籃球的同學都懂那種無奈：第八節鐘聲一響，拎著球衝到球場，卻發現場上全是固定班底，自己站在場邊運球半小時，連喊一聲「報隊」都覺得尷尬。
+                        </p>
+                        <p>
+                            或是好不容易在班群、IG 限動喊了「放學打球嗎？」，結果有人要補習、有人要留晚自習，最後只能一個人默默投籃。
+                        </p>
+                        <p class="text-white font-bold border-l-4 border-hoopOrange pl-4">
+                            「打球不揪 RSSH HOOPS」就是為了集結瑞祥校園裡的孤單籃球魂而誕生！不用自己找滿六個人、不用看人臉色，一人也能成團，到場直接分隊開戰！
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 右側街頭文化數據牆 -->
+                <div class="lg:col-span-6 grid grid-cols-2 gap-4 sm:gap-6 story-reveal">
+                    <div class="street-card p-6 sm:p-8 rounded-3xl flex flex-col justify-between">
+                        <span class="font-display text-5xl sm:text-6xl text-hoopOrange">100%</span>
+                        <div class="mt-4">
+                            <h3 class="font-black text-xl text-white">一人即可報隊</h3>
+                            <p class="text-sm text-gray-400 mt-1">現場依位置與強度自由組隊，告別場邊坐冷板凳。</p>
+                        </div>
+                    </div>
+                    <div class="street-card p-6 sm:p-8 rounded-3xl flex flex-col justify-between">
+                        <span class="font-display text-5xl sm:text-6xl text-neonPurple">RSSH</span>
+                        <div class="mt-4">
+                            <h3 class="font-black text-xl text-white">瑞祥跨班級球友</h3>
+                            <p class="text-sm text-gray-400 mt-1">從國中部、高中部到畢業校友，用籃球認識新朋友。</p>
+                        </div>
+                    </div>
+                    <div class="street-card p-6 sm:p-8 rounded-3xl col-span-2 bg-gradient-to-r from-hoopOrange/20 to-courtDark/80 border-hoopOrange/40">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div>
+                                <span class="text-xs font-display tracking-[0.2em] text-hoopOrange">COURT RULE #01</span>
+                                <h3 class="font-black text-2xl text-white mt-1">尊重比賽、拒絕髒動作、進球大聲喊聲！</h3>
+                                <p class="text-sm text-gray-300 mt-1">自備計時與輪替規則，給你熱血又安全的校園街頭鬥牛體驗。</p>
+                            </div>
+                            <button onclick="openBookingModal()" class="shrink-0 px-5 py-3 rounded-xl bg-white text-asphalt font-black text-sm hover:bg-hoopOrange hover:text-white transition-colors cursor-pointer">
+                                加入我們 →
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             第三屏：參加年齡與分級 AGE & DIVISIONS (一鏡到底：俯瞰罰球線與三分弧)
+        ========================================================= -->
+        <section id="divisions" class="min-h-screen flex items-center py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <div class="w-full division-reveal">
+                <div class="text-center max-w-3xl mx-auto mb-14">
+                    <div class="inline-block px-3 py-1 rounded-md bg-hoopOrange/20 border border-hoopOrange/50 text-hoopOrange font-display tracking-[0.2em] text-sm mb-3">
+                        CHAPTER 02 // AGE & DIVISIONS
+                    </div>
+                    <h2 class="font-black text-4xl sm:text-6xl text-white">
+                        參加年齡與<span class="text-hoopOrange">分級制度</span>
+                    </h2>
+                    <p class="mt-4 text-gray-300 text-base sm:text-lg">
+                        無論你是剛下課的瑞祥在校生、假日返校的畢業學長姐，還是前鎮在地社區球友，我們依年齡與對抗強度分組，讓每個人都能盡情發揮！
+                    </p>
+                </div>
+
+                <!-- 三大年齡組別卡片 -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+                    <!-- 組別 1 (主打推薦：瑞祥在校生組) -->
+                    <div class="street-card rounded-3xl p-8 flex flex-col justify-between relative overflow-hidden border-hoopOrange/60 shadow-[0_0_40px_rgba(255,85,0,0.2)] group">
+                        <div class="absolute top-0 right-0 bg-hoopOrange text-white text-xs font-black px-4 py-1.5 rounded-bl-2xl tracking-wider">
+                            放學最多人 🔥
+                        </div>
+                        <div class="absolute -right-6 -top-6 font-display text-8xl text-hoopOrange/10 select-none">RSSH</div>
+                        <div>
+                            <div class="flex items-center justify-between mb-6">
+                                <span class="px-3 py-1 rounded-full bg-hoopOrange/20 text-hoopOrange font-black text-xs tracking-wider">鐘響直接開打</span>
+                                <span class="font-display text-2xl text-hoopOrange">15 – 18 歲</span>
+                            </div>
+                            <h3 class="font-black text-2xl text-white mb-2">瑞祥在校生組</h3>
+                            <p class="text-gray-300 text-sm leading-relaxed mb-6">
+                                專為瑞祥國高中部學生打造！第 8 節下課鐘響直接衝球場，跨班級 3v3 報隊交流，體力無限、快攻跑轟最過癮。
+                            </p>
+                            <ul class="space-y-2.5 text-sm text-gray-200 border-t border-white/10 pt-4">
+                                <li class="flex items-center gap-2"><span class="text-hoopOrange">✔</span> 平日放學 3v3 報隊輪替制</li>
+                                <li class="flex items-center gap-2"><span class="text-hoopOrange">✔</span> 歡迎新手與女籃球友一同組隊</li>
+                                <li class="flex items-center gap-2"><span class="text-hoopOrange">✔</span> 完全免費，自備水壺與球鞋即可</li>
+                            </ul>
+                        </div>
+                        <button onclick="openBookingModal('15-18 歲瑞祥在校生組')" class="mt-8 w-full py-3.5 rounded-xl btn-hoop text-white font-black text-sm cursor-pointer">
+                            立即卡位此組別 →
+                        </button>
+                    </div>
+
+                    <!-- 組別 2 -->
+                    <div class="street-card rounded-3xl p-8 flex flex-col justify-between relative overflow-hidden group">
+                        <div class="absolute -right-6 -top-6 font-display text-8xl text-white/5 group-hover:text-neonPurple/10 transition-colors select-none">U25</div>
+                        <div>
+                            <div class="flex items-center justify-between mb-6">
+                                <span class="px-3 py-1 rounded-full bg-neonPurple/30 text-purple-300 font-black text-xs tracking-wider">學長姐回娘家</span>
+                                <span class="font-display text-2xl text-white">18 – 25 歲</span>
+                            </div>
+                            <h3 class="font-black text-2xl text-white mb-2">畢業學長姐 & 大專組</h3>
+                            <p class="text-gray-400 text-sm leading-relaxed mb-6">
+                                適合大學生與瑞祥畢業校友！假日相約返校敘舊、全場 5v5 強度對抗，與學弟妹切磋球技、傳承瑞祥球風。
+                            </p>
+                            <ul class="space-y-2.5 text-sm text-gray-300 border-t border-white/10 pt-4">
+                                <li class="flex items-center gap-2"><span class="text-hoopOrange">✔</span> 週末全場 5v5 / 半場 3v3 雙軌</li>
+                                <li class="flex items-center gap-2"><span class="text-hoopOrange">✔</span> 講求團隊導傳與戰術配合</li>
+                                <li class="flex items-center gap-2"><span class="text-hoopOrange">✔</span> 校友跨屆交流認識新球友</li>
+                            </ul>
+                        </div>
+                        <button onclick="openBookingModal('18-25 歲畢業校友大專組')" class="mt-8 w-full py-3.5 rounded-xl bg-white/10 hover:bg-hoopOrange text-white font-bold text-sm transition-colors cursor-pointer">
+                            預約此組別 →
+                        </button>
+                    </div>
+
+                    <!-- 組別 3 -->
+                    <div class="street-card rounded-3xl p-8 flex flex-col justify-between relative overflow-hidden group">
+                        <div class="absolute -right-6 -top-6 font-display text-8xl text-white/5 group-hover:text-emerald-400/10 transition-colors select-none">25+</div>
+                        <div>
+                            <div class="flex items-center justify-between mb-6">
+                                <span class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-black text-xs tracking-wider">師長社區同樂</span>
+                                <span class="font-display text-2xl text-white">25 歲以上</span>
+                            </div>
+                            <h3 class="font-black text-2xl text-white mb-2">社區與師長同樂組</h3>
+                            <p class="text-gray-400 text-sm leading-relaxed mb-6">
+                                歡迎瑞祥師長與班超社區鄰居！週末晨間與傍晚輕鬆流汗，不拼命衝撞、只拼外線準度與開心運動。
+                            </p>
+                            <ul class="space-y-2.5 text-sm text-gray-300 border-t border-white/10 pt-4">
+                                <li class="flex items-center gap-2"><span class="text-emerald-400">✔</span> 友善紳士球風，嚴禁危險動作</li>
+                                <li class="flex items-center gap-2"><span class="text-emerald-400">✔</span> 節奏沉穩流暢，呵護膝蓋關節</li>
+                                <li class="flex items-center gap-2"><span class="text-emerald-400">✔</span> 賽後場邊輕鬆聊天、聯絡感情</li>
+                            </ul>
+                        </div>
+                        <button onclick="openBookingModal('25+ 歲社區與師長同樂組')" class="mt-8 w-full py-3.5 rounded-xl bg-white/10 hover:bg-neonPurple text-white font-bold text-sm transition-colors cursor-pointer">
+                            預約此組別 →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             第四屏：打球時間與球場地址 TIME & LOCATION (一鏡到底：禁區衝向籃框特寫)
+        ========================================================= -->
+        <section id="schedule" class="min-h-screen flex items-center py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <div class="w-full location-reveal">
+                <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+                    <div>
+                        <div class="inline-block px-3 py-1 rounded-md bg-neonPurple/20 border border-neonPurple/50 text-purple-300 font-display tracking-[0.2em] text-sm mb-3">
+                            CHAPTER 03 // TIME & LOCATION
+                        </div>
+                        <h2 class="font-black text-4xl sm:text-6xl text-white">
+                            打球時間與<span class="text-hoopOrange">球場地址</span>
+                        </h2>
+                    </div>
+                    <p class="text-gray-300 text-sm sm:text-base max-w-md">
+                        就在瑞祥高中校園球場與正對面的班超公園籃球場！放學走路 1 分鐘即達，夜間照明充足不怕天黑。
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                    <!-- 左側：每週固定揪團時刻表 -->
+                    <div class="lg:col-span-7 street-card rounded-3xl p-6 sm:p-8">
+                        <div class="flex items-center justify-between mb-6 pb-4 border-b border-white/10">
+                            <h3 class="font-black text-2xl text-white flex items-center gap-2">
+                                <span class="text-hoopOrange">⏱</span> 每週固定開打時段
+                            </h3>
+                            <span class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300">免費參加・線上登記即報隊</span>
+                        </div>
+
+                        <div class="space-y-4">
+                            <!-- 時段 1 -->
+                            <div class="p-4 sm:p-5 rounded-2xl bg-white/5 border border-white/10 hover:border-hoopOrange/50 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div>
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="px-2.5 py-0.5 rounded bg-hoopOrange text-white font-black text-xs">週一至週五</span>
+                                        <span class="font-display text-xl text-white tracking-wider">16:30 – 18:10</span>
+                                    </div>
+                                    <h4 class="font-bold text-lg text-white mt-1">平日放學場（第 8 節下課後自由報隊 3v3）</h4>
+                                    <p class="text-xs text-gray-400 mt-0.5">地點：瑞祥高中 室外/風雨籃球場（免費自由參加）</p>
+                                </div>
+                                <button onclick="openBookingModal('平日放學場 16:30-18:10')" class="shrink-0 px-4 py-2.5 rounded-xl bg-hoopOrange/20 hover:bg-hoopOrange text-hoopOrange hover:text-white font-bold text-sm transition-colors cursor-pointer">
+                                    登記放學場
+                                </button>
+                            </div>
+
+                            <!-- 時段 2 -->
+                            <div class="p-4 sm:p-5 rounded-2xl bg-white/5 border border-white/10 hover:border-hoopOrange/50 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div>
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="px-2.5 py-0.5 rounded bg-neonPurple text-white font-black text-xs">每週六</span>
+                                        <span class="font-display text-xl text-white tracking-wider">15:00 – 18:00</span>
+                                    </div>
+                                    <h4 class="font-bold text-lg text-white mt-1">週六熱血場（全場 5v5 / 半場 3v3 循環對抗）</h4>
+                                    <p class="text-xs text-gray-400 mt-0.5">地點：瑞祥高中球場 / 班超公園球場（校友＆在校生交流）</p>
+                                </div>
+                                <button onclick="openBookingModal('週六熱血場 15:00-18:00')" class="shrink-0 px-4 py-2.5 rounded-xl bg-neonPurple/20 hover:bg-neonPurple text-purple-300 hover:text-white font-bold text-sm transition-colors cursor-pointer">
+                                    報名週六場
+                                </button>
+                            </div>
+
+                            <!-- 時段 3 -->
+                            <div class="p-4 sm:p-5 rounded-2xl bg-white/5 border border-white/10 hover:border-hoopOrange/50 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div>
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="px-2.5 py-0.5 rounded bg-white text-asphalt font-black text-xs">每週日</span>
+                                        <span class="font-display text-xl text-white tracking-wider">09:00 – 11:30</span>
+                                    </div>
+                                    <h4 class="font-bold text-lg text-white mt-1">週日輕鬆場（新手友善教學與外線投籃練習）</h4>
+                                    <p class="text-xs text-gray-400 mt-0.5">地點：班超公園籃球場（瑞祥高中正對面，樹蔭涼爽）</p>
+                                </div>
+                                <button onclick="openBookingModal('週日輕鬆場 09:00-11:30')" class="shrink-0 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white text-white hover:text-asphalt font-bold text-sm transition-colors cursor-pointer">
+                                    報名週日場
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 右側：球場地址與交通資訊 -->
+                    <div class="lg:col-span-5 street-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-6 pb-4 border-b border-white/10">
+                                <h3 class="font-black text-2xl text-white flex items-center gap-2">
+                                    <span class="text-hoopOrange">📍</span> 球場地址資訊
+                                </h3>
+                                <span class="font-display text-sm text-gray-400 tracking-widest">RSSH COURT</span>
+                            </div>
+
+                            <!-- 風格化球場地圖視覺框 -->
+                            <div class="relative rounded-2xl overflow-hidden bg-asphalt border border-white/15 p-5 mb-6">
+                                <!-- 裝飾性球場線條 SVG 背景 -->
+                                <svg class="w-full h-36 text-hoopOrange/30" viewBox="0 0 400 160" fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="10" y="10" width="380" height="140" rx="8"/>
+                                    <line x1="200" y1="10" x2="200" y2="150"/>
+                                    <circle cx="200" cy="80" r="32"/>
+                                    <path d="M10 35h55a45 45 0 0 1 0 90H10"/>
+                                    <path d="M390 35h-55a45 45 0 0 0 0 90h55"/>
+                                    <!-- 定位 Pin -->
+                                    <circle cx="200" cy="80" r="8" fill="#FF5500" stroke="#FFF" stroke-width="2"/>
+                                </svg>
+                                <div class="mt-3 flex items-center justify-between gap-2">
+                                    <div>
+                                        <span class="text-xs font-bold text-hoopOrange block">主場：高雄市立瑞祥高中 室外/風雨籃球場</span>
+                                        <span class="text-white font-black text-base sm:text-lg">高雄市前鎮區班超路 63 號</span>
+                                    </div>
+                                    <a href="https://maps.google.com/?q=高雄市立瑞祥高中" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-hoopOrange text-white text-xs font-bold transition-colors shrink-0">
+                                        Google 地圖 ↗
+                                    </a>
+                                </div>
+                            </div>
+
+                            <!-- 設施與交通亮點 -->
+                            <div class="grid grid-cols-2 gap-3 text-sm">
+                                <div class="p-3 rounded-xl bg-white/5 border border-white/5">
+                                    <span class="text-gray-400 text-xs block">🏀 備援 / 夜間球場</span>
+                                    <span class="text-white font-bold">班超公園籃球場（校門口對面）</span>
+                                </div>
+                                <div class="p-3 rounded-xl bg-white/5 border border-white/5">
+                                    <span class="text-gray-400 text-xs block">🚇 捷運 / 輕軌交通</span>
+                                    <span class="text-white font-bold">凱旋站 / 輕軌前鎮之星站步行可達</span>
+                                </div>
+                                <div class="p-3 rounded-xl bg-white/5 border border-white/5">
+                                    <span class="text-gray-400 text-xs block">💡 夜間照明</span>
+                                    <span class="text-white font-bold">班超公園夜間球場燈光至 22:00</span>
+                                </div>
+                                <div class="p-3 rounded-xl bg-white/5 border border-white/5">
+                                    <span class="text-gray-400 text-xs block">💧 補給建議</span>
+                                    <span class="text-white font-bold">校內飲水機 / 班超路超商補給</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button onclick="openBookingModal()" class="mt-6 w-full py-4 rounded-2xl btn-hoop text-white font-black text-base tracking-wider cursor-pointer">
+                            鎖定場次・立即線上報隊
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             第五屏：壓軸號召 FINAL CTA & FOOTER (一鏡到底：籃網特寫)
+        ========================================================= -->
+        <section class="py-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto text-center">
+            <div class="street-card rounded-[2.5rem] p-10 sm:p-16 border-hoopOrange/40 relative overflow-hidden">
+                <div class="absolute inset-0 bg-gradient-to-b from-hoopOrange/15 via-transparent to-neonPurple/15 pointer-events-none"></div>
+                <p class="font-display text-hoopOrange text-xl sm:text-2xl tracking-[0.25em] mb-3">
+                    AFTER BELL, TO THE COURT // 球鞋綁緊，準備上場
+                </p>
+                <h2 class="font-black text-4xl sm:text-6xl text-white leading-tight">
+                    別讓籃球在書包旁長灰塵<br>
+                    放學，我們瑞祥球場見！
+                </h2>
+                <p class="mt-4 text-gray-300 text-base sm:text-lg max-w-xl mx-auto">
+                    一人也能直接報隊，30 秒登記領取「打球不揪 × RSSH 電子入場證」，並可一鍵複製報名訊息傳給同學！
+                </p>
+                <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+                    <button onclick="openBookingModal()" class="btn-hoop text-white font-black text-xl px-10 py-5 rounded-2xl tracking-wider w-full sm:w-auto cursor-pointer">
+                        🏀 立即訂位參加（只要 30 秒）
+                    </button>
+                </div>
+            </div>
+
+            <footer class="mt-16 pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-400">
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-white text-sm">打球不揪 RSSH HOOPS</span>
+                    <span>© 2026 高雄市立瑞祥高中 品牌設計練習專案</span>
+                </div>
+                <div class="flex items-center gap-6">
+                    <span>主場：高雄市前鎮區班超路 63 號</span>
+                    <span>IG: @rssh.nohoops (待補官方帳號)</span>
+                </div>
+            </footer>
+        </section>
+
+    </main>
+
+    <!-- =========================================================
+         互動式「線上報隊訂位」MODAL 彈窗 & 電子入場球證
+    ========================================================= -->
+    <div id="booking-modal" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="modal-panel w-full max-w-lg rounded-3xl bg-courtDark border border-white/15 shadow-2xl overflow-hidden relative">
+            <!-- 頂部橘色裝飾條 -->
+            <div class="h-2 w-full bg-gradient-to-r from-hoopOrange via-orange-400 to-neonPurple"></div>
+            
+            <!-- 關閉按鈕 -->
+            <button onclick="closeBookingModal()" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer" aria-label="關閉視窗">
+                ✕
+            </button>
+
+            <!-- 步驟 1：報名表單 -->
+            <div id="booking-form-step" class="p-6 sm:p-8">
+                <div class="mb-6">
+                    <span class="text-xs font-display tracking-[0.2em] text-hoopOrange">ONLINE CHECK-IN</span>
+                    <h3 class="font-black text-2xl sm:text-3xl text-white mt-0.5">打球不揪・線上報隊訂位</h3>
+                    <p class="text-xs sm:text-sm text-gray-400 mt-1">填寫基本資料即刻保留名額，現場報到出示電子球證即可入場。</p>
+                </div>
+
+                <form id="booking-form" onsubmit="handleBookingSubmit(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-300 mb-1.5">選擇場次時段 *</label>
+                        <select id="input-session" required class="w-full px-4 py-3 rounded-xl bg-asphalt border border-white/15 text-white text-sm focus:outline-none focus:border-hoopOrange">
+                            <option value="平日放學場 16:30-18:10（瑞祥球場）">週一至週五 16:30 - 18:10｜平日放學 3v3 報隊</option>
+                            <option value="週六熱血場 15:00-18:00（瑞祥/班超球場）">每週六 15:00 - 18:00｜週六熱血全場/半場交流</option>
+                            <option value="週日輕鬆場 09:00-11:30（班超公園球場）">每週日 09:00 - 11:30｜週日新手友善投籃場</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 mb-1.5">參加年齡組別 *</label>
+                            <select id="input-division" required class="w-full px-4 py-3 rounded-xl bg-asphalt border border-white/15 text-white text-sm focus:outline-none focus:border-hoopOrange">
+                                <option value="15-18 歲瑞祥在校生組">15–18 歲｜瑞祥在校生組</option>
+                                <option value="18-25 歲畢業校友大專組">18–25 歲｜畢業學長姐 & 大專組</option>
+                                <option value="25+ 歲社區與師長同樂組">25+ 歲｜社區與師長同樂組</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 mb-1.5">主打場上位置</label>
+                            <select id="input-position" class="w-full px-4 py-3 rounded-xl bg-asphalt border border-white/15 text-white text-sm focus:outline-none focus:border-hoopOrange">
+                                <option value="後衛 PG/SG (控球/外線)">後衛 PG/SG（控球 / 外線）</option>
+                                <option value="前鋒 SF/PF (切入/籃板)">前鋒 SF/PF（切入 / 籃板）</option>
+                                <option value="中鋒 C (禁區守護)">中鋒 C（禁區守護）</option>
+                                <option value="全能搖擺人 / 純流汗新手">不拘位置 / 純流汗新手</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 mb-1.5">班級 / 球場暱稱 *</label>
+                            <input type="text" id="input-name" required placeholder="例如：高二3班 Curry / 王小明" class="w-full px-4 py-3 rounded-xl bg-asphalt border border-white/15 text-white text-sm focus:outline-none focus:border-hoopOrange">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 mb-1.5">IG 帳號或聯絡方式 *</label>
+                            <input type="text" id="input-phone" required placeholder="@your_ig 或手機號碼" class="w-full px-4 py-3 rounded-xl bg-asphalt border border-white/15 text-white text-sm focus:outline-none focus:border-hoopOrange">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full mt-2 py-4 rounded-xl btn-hoop text-white font-black text-base tracking-wider cursor-pointer">
+                        確認送出・領取電子入場球證 🏀
+                    </button>
+                </form>
+            </div>
+
+            <!-- 步驟 2：專屬電子入場球證 (送出後顯示) -->
+            <div id="booking-pass-step" class="hidden p-6 sm:p-8 text-center">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-black mb-3">
+                    ✔ 報隊預約成功！名額已為您保留
+                </div>
+                <h3 class="font-black text-2xl text-white">打球不揪・專屬電子入場球證</h3>
+                <p class="text-xs text-gray-400 mt-1">請截圖保存此球證，入場時向場邊工作人員出示即可</p>
+
+                <!-- 票券卡片 -->
+                <div class="mt-5 p-5 rounded-2xl bg-gradient-to-br from-asphalt via-[#171A26] to-asphalt border border-hoopOrange/50 text-left relative overflow-hidden">
+                    <div class="flex items-center justify-between border-b border-dashed border-white/20 pb-3 mb-3">
+                        <div>
+                            <span class="text-[10px] font-display tracking-widest text-hoopOrange block">PLAYER PASS</span>
+                            <span id="pass-player-name" class="font-black text-xl text-white">球員名稱</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[10px] font-display tracking-widest text-gray-400 block">PASS ID</span>
+                            <span id="pass-id" class="font-display text-lg text-hoopOrange">#NH-8824</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5 text-xs sm:text-sm">
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">預約場次：</span>
+                            <span id="pass-session" class="text-white font-bold text-right">平日放學場</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">所屬組別：</span>
+                            <span id="pass-division" class="text-white font-bold">瑞祥在校生組</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">登錄位置：</span>
+                            <span id="pass-position" class="text-hoopOrange font-bold">後衛</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">球場地點：</span>
+                            <span class="text-gray-200">瑞祥高中球場（班超路 63 號）</span>
+                        </div>
+                    </div>
+
+                    <!-- 模擬條碼視覺 -->
+                    <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">
+                        <div class="h-8 flex-1 flex items-center gap-[3px] opacity-80">
+                            <div class="h-full w-1 bg-white"></div><div class="h-full w-0.5 bg-white"></div><div class="h-full w-1.5 bg-white"></div>
+                            <div class="h-full w-0.5 bg-white"></div><div class="h-full w-1 bg-white"></div><div class="h-full w-2 bg-hoopOrange"></div>
+                            <div class="h-full w-0.5 bg-white"></div><div class="h-full w-1 bg-white"></div><div class="h-full w-0.5 bg-white"></div>
+                            <div class="h-full w-1.5 bg-white"></div><div class="h-full w-1 bg-white"></div><div class="h-full w-0.5 bg-white"></div>
+                            <div class="h-full w-1 bg-hoopOrange"></div><div class="h-full w-1.5 bg-white"></div><div class="h-full w-0.5 bg-white"></div>
+                        </div>
+                        <span class="text-[10px] font-display tracking-widest text-gray-400 ml-3">RSSH-HOOPS-PASS</span>
+                    </div>
+                </div>
+
+                <!-- 一鍵複製報名文字按鈕 -->
+                <button id="copy-pass-btn" onclick="copyPassText()" class="mt-4 w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-gray-200 font-bold text-xs sm:text-sm transition-colors cursor-pointer">
+                    📋 一鍵複製報隊訊息（貼給同學 / 班群揪團）
+                </button>
+
+                <div class="mt-3 flex gap-3">
+                    <button onclick="resetBookingModal()" class="flex-1 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm transition-colors cursor-pointer">
+                        再幫同學報一位
+                    </button>
+                    <button onclick="closeBookingModal()" class="flex-1 py-3 rounded-xl btn-hoop text-white font-black text-sm cursor-pointer">
+                        完成，球場見！
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         JAVASCRIPT: THREE.JS 3D 籃球物理引擎 + GSAP 一鏡到底運鏡
+    ========================================================= -->
+    <script>
+        // ---------------------------------------------------------
+        // 1. Modal 訂位互動邏輯
+        // ---------------------------------------------------------
+        const modal = document.getElementById('booking-modal');
+        const formStep = document.getElementById('booking-form-step');
+        const passStep = document.getElementById('booking-pass-step');
+
+        function openBookingModal(preselectText = '') {
+            resetBookingModal();
+            if (preselectText) {
+                const sessionSelect = document.getElementById('input-session');
+                const divisionSelect = document.getElementById('input-division');
+                // 嘗試匹配場次或組別
+                for (let opt of sessionSelect.options) {
+                    if (opt.value.includes(preselectText.split(' ')[0])) {
+                        sessionSelect.value = opt.value;
+                        break;
+                    }
+                }
+                for (let opt of divisionSelect.options) {
+                    if (opt.value.includes(preselectText.split(' ')[0])) {
+                        divisionSelect.value = opt.value;
+                        break;
+                    }
+                }
+            }
+            modal.classList.add('active');
+        }
+
+        function closeBookingModal() {
+            modal.classList.remove('active');
+        }
+
+        function resetBookingModal() {
+            formStep.classList.remove('hidden');
+            passStep.classList.add('hidden');
+        }
+
+        function handleBookingSubmit(e) {
+            e.preventDefault();
+            const name = document.getElementById('input-name').value.trim();
+            const session = document.getElementById('input-session').value;
+            const division = document.getElementById('input-division').value;
+            const position = document.getElementById('input-position').value;
+
+            document.getElementById('pass-player-name').textContent = name || '熱血球友';
+            document.getElementById('pass-session').textContent = session;
+            document.getElementById('pass-division').textContent = division;
+            document.getElementById('pass-position').textContent = position;
+            document.getElementById('pass-id').textContent = '#RSSH-' + Math.floor(1000 + Math.random() * 9000);
+
+            const copyBtn = document.getElementById('copy-pass-btn');
+            if (copyBtn) copyBtn.textContent = '📋 一鍵複製報隊訊息（貼給同學 / 班群揪團）';
+
+            formStep.classList.add('hidden');
+            passStep.classList.remove('hidden');
+
+            // 預約成功時也在背景噴發慶祝籃球雨！
+            if (typeof spawnBurstBalls === 'function') {
+                spawnBurstBalls();
+            }
+        }
+
+        // 一鍵複製報隊文字功能（使用 execCommand 相容 iframe 環境）
+        function copyPassText() {
+            const name = document.getElementById('pass-player-name').textContent;
+            const session = document.getElementById('pass-session').textContent;
+            const division = document.getElementById('pass-division').textContent;
+            const pos = document.getElementById('pass-position').textContent;
+            const passId = document.getElementById('pass-id').textContent;
+
+            const textToCopy = `🏀【打球不揪 × 瑞祥高中】我要報隊！\n・球員：${name}\n・場次：${session}\n・組別：${division}\n・位置：${pos}\n・球證編號：${passId}\n放學球場見，不揪自己來！`;
+
+            const textarea = document.createElement('textarea');
+            textarea.value = textToCopy;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                const copyBtn = document.getElementById('copy-pass-btn');
+                copyBtn.textContent = '✅ 已複製報隊文字！快貼到班群或 IG 吧';
+            } catch (err) {
+                console.error('複製失敗', err);
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // 點擊背景關閉 Modal
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeBookingModal();
+        });
+
+        // ---------------------------------------------------------
+        // 2. THREE.JS WEBGL 場景：動態籃球貼圖 + 游標掉落物理 + 一鏡到底球場
+        // ---------------------------------------------------------
+        let scene, camera, renderer;
+        let basketballTexture, basketballBumpMap;
+        let courtGroup, heroCenterBall, hoopGroup;
+        const fallingBalls = [];
+        const MAX_BALLS = 38; // 限制最大同屏球數以確保 60fps 絲滑體驗
+        let lastSpawnTime = 0;
+
+        // 動態使用 HTML5 Canvas 繪製高擬真 3D 籃球皮革貼圖與凹凸貼圖
+        function createBasketballTextures() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            // 1. 經典螢光街頭籃球橘底色
+            ctx.fillStyle = '#E84A00';
+            ctx.fillRect(0, 0, 512, 256);
+
+            // 2. 皮革顆粒感雜點
+            for (let i = 0; i < 6500; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 256;
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.16)' : 'rgba(255,160,90,0.14)';
+                ctx.fillRect(x, y, 2, 2);
+            }
+
+            // 3. 黑色球縫線 (赤道線、經線與雙側弧線)
+            ctx.strokeStyle = '#141416';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+
+            // 水平中線
+            ctx.beginPath();
+            ctx.moveTo(0, 128);
+            ctx.lineTo(512, 128);
+            ctx.stroke();
+
+            // 垂直中線
+            ctx.beginPath();
+            ctx.moveTo(256, 0);
+            ctx.lineTo(256, 256);
+            ctx.stroke();
+
+            // 兩側經典弧形縫線
+            ctx.beginPath();
+            ctx.ellipse(128, 128, 85, 118, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.ellipse(384, 128, 85, 118, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        // 建立 3D 街頭夜光籃球場（用於一鏡到底推進）
+        function build3DCourt() {
+            courtGroup = new THREE.Group();
+
+            // 半透明深色柏油地板
+            const floorGeo = new THREE.PlaneGeometry(36, 56);
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0x0E1017,
+                roughness: 0.75,
+                metalness: 0.2
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -4;
+            courtGroup.add(floor);
+
+            // 發光球場標線材質
+            const lineMat = new THREE.LineBasicMaterial({ color: 0xFF5500, transparent: true, opacity: 0.55 });
+            const whiteLineMat = new THREE.LineBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.28 });
+
+            // 球場邊線矩形
+            const borderPts = [
+                new THREE.Vector3(-14, -3.98, -22),
+                new THREE.Vector3(14, -3.98, -22),
+                new THREE.Vector3(14, -3.98, 22),
+                new THREE.Vector3(-14, -3.98, 22),
+                new THREE.Vector3(-14, -3.98, -22)
+            ];
+            courtGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(borderPts), whiteLineMat));
+
+            // 中場線與中圈
+            const midLinePts = [new THREE.Vector3(-14, -3.98, 0), new THREE.Vector3(14, -3.98, 0)];
+            courtGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(midLinePts), whiteLineMat));
+
+            const centerCircle = new THREE.RingGeometry(3.4, 3.55, 64);
+            const centerCircleMesh = new THREE.Mesh(
+                centerCircle,
+                new THREE.MeshBasicMaterial({ color: 0xFF5500, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })
+            );
+            centerCircleMesh.rotation.x = -Math.PI / 2;
+            centerCircleMesh.position.y = -3.97;
+            courtGroup.add(centerCircleMesh);
+
+            // 遠端禁區與三分弧線
+            const keyPts = [
+                new THREE.Vector3(-3.2, -3.98, -22),
+                new THREE.Vector3(-3.2, -3.98, -13),
+                new THREE.Vector3(3.2, -3.98, -13),
+                new THREE.Vector3(3.2, -3.98, -22)
+            ];
+            courtGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(keyPts), lineMat));
+
+            // 三分弧線
+            const threeArcCurve = new THREE.EllipseCurve(0, -19.5, 10.5, 10.5, 0, Math.PI, false, 0);
+            const arcPoints = threeArcCurve.getPoints(50).map(p => new THREE.Vector3(p.x, -3.98, -p.y - 39));
+            // 修正三分弧方向朝場內
+            const threePts = [];
+            for (let i = 0; i <= 40; i++) {
+                const angle = (i / 40) * Math.PI;
+                threePts.push(new THREE.Vector3(Math.cos(angle) * 10.5, -3.98, -19.5 + Math.sin(angle) * 10.5));
+            }
+            courtGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(threePts), lineMat));
+
+            // 遠端 3D 籃框與發光籃板 (一鏡到底終點視覺焦點)
+            hoopGroup = new THREE.Group();
+            hoopGroup.position.set(0, 1.8, -20.5);
+
+            // 透明玻璃籃板 + 橘色框線
+            const boardGeo = new THREE.BoxGeometry(4.2, 2.6, 0.12);
+            const boardMat = new THREE.MeshPhysicalMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.18,
+                roughness: 0.1
+            });
+            const backboard = new THREE.Mesh(boardGeo, boardMat);
+            hoopGroup.add(backboard);
+
+            const boardEdges = new THREE.LineSegments(
+                new THREE.EdgesGeometry(boardGeo),
+                new THREE.LineBasicMaterial({ color: 0xFF5500 })
+            );
+            hoopGroup.add(boardEdges);
+
+            // 籃框圓環
+            const rimGeo = new THREE.TorusGeometry(0.75, 0.06, 16, 40);
+            const rimMat = new THREE.MeshStandardMaterial({ color: 0xFF5500, emissive: 0xFF3300, emissiveIntensity: 0.5 });
+            const rim = new THREE.Mesh(rimGeo, rimMat);
+            rim.rotation.x = Math.PI / 2;
+            rim.position.set(0, -0.65, 0.95);
+            hoopGroup.add(rim);
+
+            // 籃網幾何線框
+            const netGeo = new THREE.CylinderGeometry(0.72, 0.45, 1.1, 14, 3, true);
+            const netMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.35 });
+            const net = new THREE.Mesh(netGeo, netMat);
+            net.position.set(0, -1.2, 0.95);
+            hoopGroup.add(net);
+
+            courtGroup.add(hoopGroup);
+            scene.add(courtGroup);
+
+            // 懸浮巨型主視覺籃球（在 Hero 右側隨視角旋轉）
+            const heroBallGeo = new THREE.SphereGeometry(2.3, 48, 48);
+            const heroBallMat = new THREE.MeshStandardMaterial({
+                map: basketballTexture,
+                roughness: 0.55,
+                metalness: 0.08
+            });
+            heroCenterBall = new THREE.Mesh(heroBallGeo, heroBallMat);
+            heroCenterBall.position.set(4.5, 0.4, -2);
+            scene.add(heroCenterBall);
+        }
+
+        // 在指定 3D 座標生成一顆帶有物理速度與旋轉的 3D 籃球
+        function spawnBasketballAt(worldX, worldY, worldZ, customVel = null) {
+            // 若超過最大數量，移除最舊的一顆
+            if (fallingBalls.length >= MAX_BALLS) {
+                const oldest = fallingBalls.shift();
+                scene.remove(oldest.mesh);
+                oldest.mesh.geometry.dispose();
+            }
+
+            const radius = 0.42 + Math.random() * 0.22;
+            const geo = new THREE.SphereGeometry(radius, 28, 28);
+            const mat = new THREE.MeshStandardMaterial({
+                map: basketballTexture,
+                roughness: 0.55,
+                metalness: 0.05,
+                transparent: true,
+                opacity: 1
+            });
+
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(worldX, worldY, worldZ);
+            mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+            scene.add(mesh);
+
+            fallingBalls.push({
+                mesh,
+                radius,
+                vx: customVel ? customVel.x : (Math.random() - 0.5) * 0.09,
+                vy: customVel ? customVel.y : (Math.random() * 0.04),
+                vz: customVel ? customVel.z : (Math.random() - 0.5) * 0.07,
+                rx: (Math.random() - 0.5) * 0.14,
+                ry: (Math.random() - 0.5) * 0.14,
+                rz: (Math.random() - 0.5) * 0.14,
+                life: 1.0,
+                age: 0
+            });
+        }
+
+        // 噴發籃球雨（點擊按鈕或完成預約時觸發）
+        window.spawnBurstBalls = function() {
+            for (let i = 0; i < 16; i++) {
+                setTimeout(() => {
+                    const x = (Math.random() - 0.5) * 12;
+                    const y = 4.5 + Math.random() * 3;
+                    const z = (Math.random() - 0.5) * 6;
+                    spawnBasketballAt(x, y, z, {
+                        x: (Math.random() - 0.5) * 0.14,
+                        y: -0.05 - Math.random() * 0.08,
+                        z: (Math.random() - 0.5) * 0.12
+                    });
+                }, i * 45);
+            }
+        };
+
+        // 將螢幕滑鼠座標轉換為 3D 空間座標並掉落籃球
+        function handlePointerInteraction(clientX, clientY, isClick = false) {
+            // 僅在頁面偏上方（第一屏與第二屏交界）或點擊時觸發掉球，避免閱讀底部文字時干擾
+            if (!isClick && window.scrollY > window.innerHeight * 0.95) return;
+
+            const now = performance.now();
+            if (!isClick && now - lastSpawnTime < 65) return; // 節流閥：每 65ms 最多一顆
+            lastSpawnTime = now;
+
+            const ndcX = (clientX / window.innerWidth) * 2 - 1;
+            const ndcY = -(clientY / window.innerHeight) * 2 + 1;
+
+            const vector = new THREE.Vector3(ndcX, ndcY, 0.5);
+            vector.unproject(camera);
+            const dir = vector.sub(camera.position).normalize();
+            const distance = 9.5; // 距離攝影機前方的深度
+            const pos = camera.position.clone().add(dir.multiplyScalar(distance));
+
+            const count = isClick ? 3 : 1;
+            for (let i = 0; i < count; i++) {
+                spawnBasketballAt(
+                    pos.x + (Math.random() - 0.5) * 0.5,
+                    pos.y + (Math.random() - 0.5) * 0.5,
+                    pos.z + (Math.random() - 0.5) * 0.5
+                );
+            }
+        }
+
+        function initWebGL() {
+            const container = document.getElementById('webgl-container');
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x0B0C10, 0.026);
+
+            camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 120);
+            camera.position.set(0, 1.2, 10);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // 街頭夜場三點打光（暖橘主光 + 電光紫背光 + 環境光）
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+            scene.add(ambientLight);
+
+            const orangeSpot = new THREE.PointLight(0xFF5500, 2.2, 45);
+            orangeSpot.position.set(6, 9, 8);
+            scene.add(orangeSpot);
+
+            const purpleRim = new THREE.PointLight(0x8A2BE2, 2.0, 45);
+            purpleRim.position.set(-8, 6, -12);
+            scene.add(purpleRim);
+
+            const hoopLight = new THREE.PointLight(0xFF7733, 1.8, 25);
+            hoopLight.position.set(0, 5, -18);
+            scene.add(hoopLight);
+
+            // 建立貼圖與 3D 球場
+            basketballTexture = createBasketballTextures();
+            build3DCourt();
+
+            // 監聽游標移動、點擊與觸控
+            window.addEventListener('mousemove', (e) => handlePointerInteraction(e.clientX, e.clientY, false), { passive: true });
+            window.addEventListener('click', (e) => {
+                // 避免點擊在 Modal 內部時掉球
+                if (!modal.classList.contains('active')) {
+                    handlePointerInteraction(e.clientX, e.clientY, true);
+                }
+            });
+            window.addEventListener('touchmove', (e) => {
+                if (e.touches.length > 0) {
+                    handlePointerInteraction(e.touches[0].clientX, e.touches[0].clientY, false);
+                }
+            }, { passive: true });
+
+            // 視窗縮放自適應
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // 初始開場先掉幾顆籃球營造氣氛
+            setTimeout(() => {
+                spawnBasketballAt(-3.2, 4.5, 1.5);
+                spawnBasketballAt(1.8, 5.5, 2.2);
+            }, 400);
+        }
+
+        // ---------------------------------------------------------
+        // 3. GSAP + SCROLLTRIGGER 「一鏡到底」連續運鏡動畫
+        // ---------------------------------------------------------
+        function initScrollytelling() {
+            gsap.registerPlugin(ScrollTrigger);
+
+            const progressBar = document.getElementById('scroll-progress-bar');
+            const zoneLabel = document.getElementById('camera-zone-label');
+
+            // 主時間軸：隨整頁滾動進度推動 3D 攝影機從中場一路推進到籃框特寫
+            const masterTl = gsap.timeline({
+                scrollTrigger: {
+                    trigger: 'main',
+                    start: 'top top',
+                    end: 'bottom bottom',
+                    scrub: 1.2,
+                    onUpdate: (self) => {
+                        const p = self.progress;
+                        if (progressBar) progressBar.style.height = (p * 100) + '%';
+                        if (zoneLabel) {
+                            if (p < 0.25) zoneLabel.textContent = '01 / TIP-OFF';
+                            else if (p < 0.5) zoneLabel.textContent = '02 / MID-COURT';
+                            else if (p < 0.78) zoneLabel.textContent = '03 / FREE THROW';
+                            else zoneLabel.textContent = '04 / SLAM DUNK';
+                        }
+                    }
+                }
+            });
+
+            // 運鏡階段 1 -> 2：鏡頭俯衝並向左平移，巨型籃球退場至左側
+            masterTl.to(camera.position, {
+                x: -2.2,
+                y: 3.4,
+                z: 2.0,
+                duration: 1,
+                ease: 'none'
+            }, 0)
+            .to(camera.rotation, {
+                x: -0.22,
+                y: -0.15,
+                duration: 1,
+                ease: 'none'
+            }, 0)
+            .to(heroCenterBall.position, {
+                x: -6.5,
+                y: -1.5,
+                z: -6,
+                duration: 1,
+                ease: 'none'
+            }, 0);
+
+            // 運鏡階段 2 -> 3：越過中線，高角度俯瞰三分弧線與禁區
+            masterTl.to(camera.position, {
+                x: 2.0,
+                y: 4.8,
+                z: -7.5,
+                duration: 1,
+                ease: 'none'
+            }, 1)
+            .to(camera.rotation, {
+                x: -0.32,
+                y: 0.14,
+                duration: 1,
+                ease: 'none'
+            }, 1);
+
+            // 運鏡階段 3 -> 4：衝入禁區，視角仰望 3D 發光籃框與籃網特寫
+            masterTl.to(camera.position, {
+                x: 0,
+                y: 1.2,
+                z: -15.5,
+                duration: 1,
+                ease: 'none'
+            }, 2)
+            .to(camera.rotation, {
+                x: 0.08,
+                y: 0,
+                duration: 1,
+                ease: 'none'
+            }, 2);
+
+            // 各內容區塊進場視差微調
+            gsap.utils.toArray('.story-reveal, .division-reveal, .location-reveal').forEach((sec) => {
+                gsap.from(sec, {
+                    y: 45,
+                    opacity: 0,
+                    duration: 0.9,
+                    ease: 'power3.out',
+                    scrollTrigger: {
+                        trigger: sec,
+                        start: 'top 82%',
+                        toggleActions: 'play none none reverse'
+                    }
+                });
+            });
+        }
+
+        // ---------------------------------------------------------
+        // 4. 物理更新與 60FPS 渲染迴圈
+        // ---------------------------------------------------------
+        const GRAVITY = -0.0085;
+        const FLOOR_Y = -3.98;
+        const BOUNCE_DAMPING = 0.72;
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // 主視覺巨型籃球持續自轉
+            if (heroCenterBall) {
+                heroCenterBall.rotation.y += 0.006;
+                heroCenterBall.rotation.x += 0.0025;
+            }
+
+            // 更新所有游標掉出的 3D 籃球物理狀態
+            for (let i = fallingBalls.length - 1; i >= 0; i--) {
+                const b = fallingBalls[i];
+                b.age += 0.004;
+
+                // 重力加速度
+                b.vy += GRAVITY;
+                b.mesh.position.x += b.vx;
+                b.mesh.position.y += b.vy;
+                b.mesh.position.z += b.vz;
+
+                // 3D 旋轉
+                b.mesh.rotation.x += b.rx;
+                b.mesh.rotation.y += b.ry;
+                b.mesh.rotation.z += b.rz;
+
+                // 地板碰撞反彈
+                if (b.mesh.position.y - b.radius <= FLOOR_Y) {
+                    b.mesh.position.y = FLOOR_Y + b.radius;
+                    b.vy = -b.vy * BOUNCE_DAMPING;
+
+                    // 地面摩擦力與滾動旋轉耦合
+                    b.vx *= 0.96;
+                    b.vz *= 0.96;
+                    b.rx = b.vz * 1.5;
+                    b.rz = -b.vx * 1.5;
+                }
+
+                // 壽命結束後平滑淡出並回收資源
+                if (b.age > 1.3) {
+                    b.life -= 0.025;
+                    b.mesh.material.opacity = Math.max(0, b.life);
+                    if (b.life <= 0) {
+                        scene.remove(b.mesh);
+                        b.mesh.geometry.dispose();
+                        b.mesh.material.dispose();
+                        fallingBalls.splice(i, 1);
+                    }
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // 啟動網站引擎
+        window.onload = function() {
+            initWebGL();
+            initScrollytelling();
+            animate();
+        };
+    </script>
+</body>
+</html>
